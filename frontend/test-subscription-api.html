@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription API Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        input {
+            padding: 8px;
+            margin: 5px;
+            width: 300px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Subscription API Connection Test</h1>
+
+    <div class="test-section">
+        <h3>1. Test Public Endpoint (Get Subscription Plans)</h3>
+        <button onclick="testGetPlans()">Test GET /api/subscription/plans</button>
+        <div id="plansResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>2. Set Your Auth Token</h3>
+        <input type="text" id="tokenInput" placeholder="Paste your token from localStorage">
+        <button onclick="setToken()">Set Token</button>
+        <div id="tokenStatus" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>3. Test Protected Endpoint (Subscribe)</h3>
+        <input type="number" id="planId" placeholder="Plan ID">
+        <input type="number" id="locationId" placeholder="Pickup Location ID">
+        <br>
+        <button onclick="testSubscribe()">Test POST /api/subscription/subscribe</button>
+        <div id="subscribeResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>4. Get Your Subscriptions</h3>
+        <button onclick="testGetUserSubscriptions()">Test GET /api/subscription/user-subscriptions</button>
+        <div id="userSubsResult" class="result"></div>
+    </div>
+
+    <script>
+        const backendUrl = 'http://localhost:5000';
+        let authToken = '';
+
+        function setToken() {
+            authToken = document.getElementById('tokenInput').value || localStorage.getItem('token');
+            const status = document.getElementById('tokenStatus');
+            if (authToken) {
+                status.textContent = 'Token set: ' + authToken.substring(0, 20) + '...';
+                status.className = 'result success';
+                localStorage.setItem('token', authToken);
+            } else {
+                status.textContent = 'No token found';
+                status.className = 'result error';
+            }
+        }
+
+        async function testGetPlans() {
+            const resultDiv = document.getElementById('plansResult');
+            try {
+                resultDiv.textContent = 'Loading...';
+                const response = await fetch(backendUrl + '/api/subscription/plans');
+                const data = await response.json();
+                resultDiv.className = 'result success';
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        async function testSubscribe() {
+            const resultDiv = document.getElementById('subscribeResult');
+            const planId = document.getElementById('planId').value;
+            const locationId = document.getElementById('locationId').value;
+
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Please set your token first';
+                return;
+            }
+
+            if (!planId || !locationId) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Please enter Plan ID and Location ID';
+                return;
+            }
+
+            try {
+                resultDiv.textContent = 'Sending request...';
+                const response = await fetch(backendUrl + '/api/subscription/subscribe', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'token': authToken
+                    },
+                    body: JSON.stringify({
+                        planId: parseInt(planId),
+                        pickupLocationId: parseInt(locationId)
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.className = 'result error';
+                }
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        async function testGetUserSubscriptions() {
+            const resultDiv = document.getElementById('userSubsResult');
+
+            if (!authToken) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Please set your token first';
+                return;
+            }
+
+            try {
+                resultDiv.textContent = 'Loading...';
+                const response = await fetch(backendUrl + '/api/subscription/user-subscriptions', {
+                    headers: {
+                        'token': authToken
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.className = 'result error';
+                }
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        // Auto-load token from localStorage on page load
+        window.onload = function() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                document.getElementById('tokenInput').value = token;
+                setToken();
+            }
+        }
+    </script>
+</body>
+</html>
